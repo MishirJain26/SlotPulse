@@ -51,3 +51,19 @@ class MongoClientManager:
                 cls._client.close()
                 cls._client = None
                 cls._uri = None
+import os
+from flask import current_app, has_app_context
+
+
+def get_db() -> Database:
+    mongo_uri = ""
+    db_name = ""
+
+    if has_app_context():
+        mongo_uri = current_app.config.get("MONGO_URI") or ""
+        db_name = current_app.config.get("DB_NAME") or ""
+
+    mongo_uri = mongo_uri or os.getenv("MONGO_URI", "")
+    db_name = db_name or os.getenv("DB_NAME", "")
+
+    return MongoClientManager.get_db(mongo_uri, db_name)

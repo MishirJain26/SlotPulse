@@ -1,0 +1,118 @@
+﻿{% extends "base.html" %}
+
+{% block title %}Sign In — SlotPulse{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-4">
+  <div class="col-12 col-md-7 col-lg-5">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <h1 class="h4 mb-1">SlotPulse</h1>
+            <p class="text-muted small mb-0">Live resource calendar &amp; booking portal</p>
+          </div>
+          <span class="badge badge-slot-open slot-live-pulse">Track A</span>
+        </div>
+
+        <ul class="nav nav-pills nav-fill mb-3" id="authTab" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="login-tab" data-bs-toggle="pill" data-bs-target="#login-pane" type="button" role="tab">Sign In</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="signup-tab" data-bs-toggle="pill" data-bs-target="#signup-pane" type="button" role="tab">Create Account</button>
+          </li>
+        </ul>
+
+        <div id="authAlert" class="alert d-none" role="alert"></div>
+
+        <div class="tab-content">
+          <div class="tab-pane fade show active" id="login-pane" role="tabpanel">
+            <form id="loginForm" method="post" action="/api/auth/login" novalidate>
+              <div class="form-floating mb-3">
+                <input type="email" class="form-control" id="loginEmail" name="email" placeholder="name@college.edu" required>
+                <label for="loginEmail">College Email</label>
+                <div class="invalid-feedback">Please enter a valid email address.</div>
+              </div>
+
+              <div class="form-floating mb-3">
+                <input type="password" class="form-control" id="loginPassword" name="password" placeholder="Password" required minlength="6">
+                <label for="loginPassword">Password</label>
+                <div class="invalid-feedback">Password is required (min 6 characters).</div>
+              </div>
+
+              <button type="submit" class="btn btn-sp-teal w-100 py-2" id="loginSubmitBtn">Sign In</button>
+            </form>
+          </div>
+
+          <div class="tab-pane fade" id="signup-pane" role="tabpanel">
+            <form id="signupForm" method="post" action="/api/auth/register" novalidate>
+              <div class="form-floating mb-3">
+                <input type="text" class="form-control" id="signupRollId" name="roll_id" placeholder="CS24B001" required>
+                <label for="signupRollId">Roll / Faculty ID</label>
+                <div class="invalid-feedback">Please enter your ID.</div>
+              </div>
+
+              <div class="form-floating mb-3">
+                <input type="email" class="form-control" id="signupEmail" name="email" placeholder="name@college.edu" required>
+                <label for="signupEmail">College Email</label>
+                <div class="invalid-feedback">Please enter a valid email address.</div>
+              </div>
+
+              <div class="form-floating mb-3">
+                <input type="password" class="form-control" id="signupPassword" name="password" placeholder="Password" required minlength="6">
+                <label for="signupPassword">Password</label>
+                <div class="invalid-feedback">Use at least 6 characters.</div>
+              </div>
+
+              <button type="submit" class="btn btn-outline-secondary w-100 py-2" id="signupSubmitBtn">Create Account</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const loginForm = document.getElementById("loginForm");
+  const alertBox = document.getElementById("authAlert");
+
+  function showAlert(type, message) {
+    alertBox.className = `alert alert-${type}`;
+    alertBox.textContent = message;
+  }
+
+  loginForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    loginForm.classList.add("was-validated");
+    if (!loginForm.checkValidity()) return;
+
+    const payload = {
+      email: document.getElementById("loginEmail").value.trim(),
+      password: document.getElementById("loginPassword").value
+    };
+
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showAlert("danger", data.message || "Sign-in failed.");
+        return;
+      }
+      showAlert("success", "Signed in. Redirecting to calendar...");
+      window.location.href = data.redirect || "/calendar";
+    } catch {
+      showAlert("danger", "Network error while signing in.");
+    }
+  });
+})();
+</script>
+{% endblock %}
