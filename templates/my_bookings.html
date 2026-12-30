@@ -232,6 +232,16 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/qrcode.min.js') }}"></script>
+<!-- Primary: CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<!-- Fallback: Local copy in static/js/qrcode.min.js -->
+<script>
+  if (typeof QRCode === "undefined") {
+    document.write('<script src="{{ url_for("static", filename="js/qrcode.min.js") }}"><\/script>');
+  }
+</script>
+
+<!-- Load your script after qrcode.js is guaranteed ready -->
 <script src="{{ url_for('static', filename='js/calendar.js') }}"></script>
 {% endblock %}
