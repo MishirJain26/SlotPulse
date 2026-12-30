@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% block title %}My Bookings — SlotPulse{% endblock %}
+
+{% block content %}
+{% set display_name = session.get("full_name") or session.get("user_id") or "Student" %}
+{% set display_role = session.get("role") or "STUDENT" %}
+
+<div class="container py-4">
+  <!-- User Header & Summary -->
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div class="d-flex align-items-center gap-3">
+      <div
+        class="rounded-circle d-flex align-items-center justify-content-center fw-bold text-white"
+        style="width: 48px; height: 48px; background-color: #0F766E;"
+        aria-hidden="true"
+      >
+        {{ display_name[:2]|upper }}
+      </div>
+      <div>
+        <h1 class="h4 mb-0">My Bookings</h1>
+        <p class="text-muted small mb-0">
+          {{ display_name }} &middot; <span class="badge bg-secondary">{{ display_role }}</span>
+        </p>
+      </div>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+      <a href="/calendar" class="btn btn-sm btn-outline-success">+ Book New Slot</a>
+      <button type="button" id="themeToggleBtn" class="btn btn-sm btn-outline-secondary" onclick="toggleTheme()">
+        Dark Mode
+      </button>
+    </div>
+  </div>
+
+  <!-- Live Feedback Alert -->
+  <div id="bookingAlertBox" class="alert d-none" role="alert"></div>
+
+  <!-- Responsive Bookings Table -->
+  <div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-striped table-hover table-sm align-middle mb-0" id="myBookingsTable">
+          <thead class="table-dark">
+            <tr>
+              <th scope="col" class="ps-3">ID</th>
+              <th scope="col">Resource</th>
+              <th scope="col">Date &amp; Slot</th>
+              <th scope="col">Purpose</th>
+              <th scope="col">Status</th>
+              <th scope="col">Reference Book</th>
+              <th scope="col" class="text-end pe-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if bookings %}
+              {% for bk in bookings %}
+                {% set bk_id = bk.get("_id") or bk.get("booking_id") %}
+                {% set status = (bk.get("status") or "CONFIRMED")|upper %}
+                {% set book_id = bk.get("assigned_book_id") %}
+                {% set book_title = bk.get("assigned_book_title") %}
+                <tr data-booking-row="{{ bk_id }}">
+                  <td class="ps-3 fw-semibold font-monospace small">{{ bk_id }}</td>
+                  <td>{{ bk.get("resource_id") }}</td>
+                  <td>
+                    {{ bk.get("slot_date") }}
+                    <div class="small text-muted">
+                      {{ "%02d:00–%02d:00"|format(bk.get("slot_hour", 0)|int, bk.get("slot_hour", 0)|int + 1) }}
+                    </div>
+                  </td>
+                  <td>
+                    <span class="text-capitalize">{{ (bk.get("purpose") or "")|replace("_", " ") }}</span>
+                  </td>
+                  <td>
+                    <span
+                      class="badge {% if status == 'CONFIRMED' %}bg-success{% elif status == 'CHECKED_IN' %}bg-primary{% elif status == 'LATE_CANCEL' %}bg-warning text-dark{% elif status == 'NO_SHOW' %}bg-danger{% else %}bg-secondary{% endif %}"
+                      id="statusBadge-{{ bk_id }}"
+                    >
+                      {{ status }}
+                    </span>
+                  </td>
+                  <td id="bookCell-{{ bk_id }}">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                      <span class="small fw-medium" id="bookTitle-{{ bk_id }}">
+                        {{ book_title if book_title else "None" }}
+                      </span>
+                      {% if status == "CONFIRMED" %}
+                        <button
+                          type="button"
+                          class="btn btn-outline-primary btn-sm py-0 px-2"
+                          data-open-book-modal
+                          data-booking-id="{{ bk_id }}"
+                          data-purpose="{{ bk.get('purpose', 'study') }}"
+                        >
+                          {{ "Change" if book_id else "Add" }} Book
+                        </button>
+                        {% if book_id %}
+                          <button
+                            type="button"
+                            class="btn btn-outline-danger btn-sm py-0 px-2"
+                            data-remove-book
+                            data-booking-id="{{ bk_id }}"
+                          >
+                            Remove
+                          </button>
+                        {% endif %}
+                      {% endif %}
+                    </div>
+                  </td>
+                  <td class="text-end pe-3">
+                    <div class="btn-group btn-group-sm" role="group">
+                      <button
+                        type="button"
+                        class="btn btn-outline-success"
+                        data-view-qr
+                        data-booking-id="{{ bk_id }}"
+                        data-resource-id="{{ bk.get('resource_id') }}"
+                        data-slot-label="{{ bk.get('slot_date') }} {{ '%02d:00'|format(bk.get('slot_hour', 0)|int) }}"
+                        data-qr-token="{{ bk.get('qr_token', '') }}"
+                        data-backup-code="{{ bk.get('backup_code', '') }}"
+                        {% if status != "CONFIRMED" %}disabled{% endif %}
+                      >
+                        QR Pass
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-outline-danger"
+                        data-cancel-booking
+                        data-booking-id="{{ bk_id }}"
+                        {% if status != "CONFIRMED" %}disabled{% endif %}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="7" class="text-center text-muted py-4">
+                  No bookings yet. Head to the <a href="/calendar">calendar</a> to reserve your first slot.
+                </td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- QR Pass Modal -->
+<div class="modal fade" id="qrPassModal" tabindex="-1" aria-labelledby="qrPassModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="qrPassModalTitle">Check-In QR Pass</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body text-center">
+        <p class="fw-semibold mb-1" id="qrResourceLabel"></p>
+        <p class="text-muted small mb-3" id="qrSlotLabel"></p>
+
+        <div class="d-inline-block p-2 bg-white img-thumbnail mb-3">
+          <div id="qrCodeContainer" class="d-flex justify-content-center align-items-center" style="min-width: 192px; min-height: 192px;"></div>
+        </div>
+
+        <div class="mb-2">
+          <div class="small text-muted">8-Character Backup Code</div>
+          <code class="fs-5 fw-bold" id="qrBackupCode"></code>
+        </div>
+        <div class="small text-muted text-break">
+          Token: <span class="font-monospace" id="qrTokenText"></span>
+        </div>
+        <div class="alert alert-info small mt-3 mb-0">
+          Valid check-in window: <strong>10 min before</strong> to <strong>15 min after</strong> slot start.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Book Recommendation Modal -->
+<div class="modal fade" id="bookRecommendModal" tabindex="-1" aria-labelledby="bookRecModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="bookRecModalTitle">Add / Change a Reference Book</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="bookModalBookingId" value="">
+        <input type="hidden" id="bookModalPurpose" value="study">
+
+        <div class="row g-2 mb-3 align-items-end">
+          <div class="col-md-4">
+            <label for="bookSubjectSelect" class="form-label small fw-semibold">Subject</label>
+            <select id="bookSubjectSelect" class="form-select form-select-sm">
+              <option value="Python-1">Python-1</option>
+              <option value="FSD-1">FSD-1</option>
+              <option value="Digital Electronics">Digital Electronics</option>
+              <option value="PS">PS</option>
+              <option value="Data Structures">Data Structures</option>
+              <option value="DBMS">DBMS</option>
+            </select>
+          </div>
+          <div class="col-md-5">
+            <label for="bookTopicInput" class="form-label small fw-semibold">What topic are you studying? (optional)</label>
+            <input type="text" id="bookTopicInput" class="form-control form-control-sm" placeholder="e.g., JK flip-flops, matplotlib, SQL joins">
+          </div>
+          <div class="col-md-3 d-grid">
+            <button type="button" id="findBooksBtn" class="btn btn-sm btn-primary">Find Books</button>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="small text-muted">Top 3 available recommendations</span>
+          <span id="bookRecModeBadge" class="badge bg-secondary d-none">Smart Local</span>
+        </div>
+
+        <div id="bookRecStatus" class="small text-muted mb-2"></div>
+        <div id="bookRecCards" class="row g-3"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Skip / Finish</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/qrcode.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/calendar.js') }}"></script>
+{% endblock %}
